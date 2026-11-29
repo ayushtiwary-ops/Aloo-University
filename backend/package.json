@@ -1,12 +1,13 @@
 {
   "name": "admitguard-backend",
   "version": "1.0.0",
-  "description": "AdmitGuard — ALOO University Admission Compliance Backend",
+  "description": "AdmitGuard: ALOO University Admission Compliance Backend",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "test:smoke": "node --test \"test/**/*.test.mjs\"",
     "db:init": "psql $DATABASE_URL -f src/db/schema.sql",
     "migrate:up": "dotenv -e .env -- node-pg-migrate up   --migrations-dir migrations --database-url-var DATABASE_URL",
     "migrate:down": "dotenv -e .env -- node-pg-migrate down --migrations-dir migrations --database-url-var DATABASE_URL",

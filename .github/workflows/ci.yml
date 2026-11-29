@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: client tests and build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: vitest (client validation engine)
+        run: npm test
+      - name: production build compiles
+        run: npm run build
+      - name: README API table matches the route code
+        run: node scripts/gen-api-table.mjs --check
+
+  backend:
+    name: migrations and API smoke tests (PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: admitguard
+          POSTGRES_PASSWORD: admitguard
+          POSTGRES_DB: admitguard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U admitguard"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://admitguard:admitguard@localhost:5432/admitguard
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789abcdef0123456789abcdef
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - name: migrations apply, roll back fully, and apply again
+        run: |
+          npm run migrate:up
+          npm run migrate:down -- 4
+          npm run migrate:up
+      - name: API smoke tests against the real server
+        run: npm run test:smoke
