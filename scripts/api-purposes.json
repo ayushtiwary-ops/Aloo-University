@@ -1,0 +1,10 @@
+{
+  "GET /health": "Liveness probe, returns `{\"status\":\"ok\"}` (does not touch the database)",
+  "POST /api/auth/login": "Checks email and password with bcrypt and returns a signed JWT plus `{id, email, role}`",
+  "GET /api/auth/me": "Returns the decoded token payload, so the client can confirm a session",
+  "POST /api/audit": "Stores one audit record; rejects a body with missing fields or `strictValid: false`",
+  "GET /api/audit/export": "Downloads every audit record as JSON or CSV (`?format=json` or `csv`)",
+  "GET /api/audit": "Lists audit records newest first, paginated (`?page`, `?limit` from 1 to 100, default 20)",
+  "GET /api/analytics": "Governance metrics in one SQL query: totals, rates, 7 day trend, tier distribution",
+  "POST /api/export/google-sheets": "Appends the posted records to a Google Sheet; 503 when the Sheets env vars are unset"
+}
