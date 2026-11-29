@@ -67,7 +67,7 @@ What is wired today: the browser runs the validation engine and stores submissio
 
 ### Security model
 
-| control | as implemented | proven by |
+| control | as implemented | tested by |
 |---|---|---|
 | Password storage | bcrypt, cost 12 (`backend/src/services/AuthService.js`) | smoke test: real login against a cost 12 hash |
 | No account enumeration | unknown user and wrong password return the same 401; a dummy hash is compared when the user does not exist | smoke test: identical responses |
