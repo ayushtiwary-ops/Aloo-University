@@ -3,7 +3,7 @@
 [![ci](https://github.com/ayushtiwary-ops/Aloo-University/actions/workflows/ci.yml/badge.svg)](https://github.com/ayushtiwary-ops/Aloo-University/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-0F4C81.svg)](LICENSE)
 
-Admission data validation for a fictional "ALOO University": a config-driven rule engine in the browser that blocks hard violations and records soft exceptions with a rationale, plus an Express and PostgreSQL API with JWT login, role checks, a login rate limiter and reversible migrations.
+Admission data validation for a fictional "ALOO University": a config-driven rule engine in the browser that blocks hard violations and flags soft ones for review, plus an Express and PostgreSQL API with JWT login, role checks, a login rate limiter and reversible migrations.
 
 | evidence | check it |
 |---|---|
@@ -15,13 +15,13 @@ Admission data validation for a fictional "ALOO University": a config-driven rul
 
 ## Why it matters
 
-Admission data has two kinds of rules. Some must never be broken: a phone number that cannot exist, a 12 digit ID with 8 digits, an offer letter for a rejected candidate. Others are policy thresholds that a person may override for a stated reason: an age outside the usual band, a graduation year before 2015, a screening score under 40. Treating both the same either blocks legitimate applicants or lets bad data through. AdmitGuard keeps the two apart, keeps every threshold in one reviewable file (`src/config/rules.json`), and records the reason for every exception.
+Admission data has two kinds of rules. Some must never be broken: a phone number that cannot exist, a 12 digit ID with 8 digits, an offer letter for a rejected candidate. Others are policy thresholds that should not stop an application but should not pass silently either: an age outside the usual band, a graduation year before 2015, a screening score under 40. Treating both the same either blocks legitimate applicants or lets bad data through. AdmitGuard keeps the two apart, keeps every threshold in one reviewable file (`src/config/rules.json`), and records every exception with a risk level so staff can review it.
 
 <p align="center">
-  <img src="docs/screenshots/form-validation.png" width="440" alt="The admission form with synthetic data. Phone and ID number fields are outlined in red with strict-rule errors that block submission. The graduation year field is outlined in amber with a soft-rule message saying an exception with rationale is required. Valid fields are outlined in green.">
+  <img src="docs/screenshots/form-validation.png" width="440" alt="The admission form with synthetic data. Phone and ID number fields are outlined in red with strict-rule errors that block submission. The graduation year field is outlined in amber with a soft-rule warning. Valid fields are outlined in green.">
 </p>
 
-Strict rules (red) block submission. Soft rules (amber) allow it once a rationale is entered, and the exception is recorded. System rules enforce dependencies between fields, such as no offer letter unless the interview was cleared.
+Strict rules (red) block submission. Soft rules (amber) let it through but flag the record, raise its risk level, and log each exception for staff review. System rules enforce dependencies between fields, such as no offer letter unless the interview was cleared.
 
 ## Architecture
 
@@ -74,7 +74,7 @@ What is wired today: the browser runs the validation engine and stores submissio
 | Tokens | HS256 JWT carrying only `id` and `role`, 8 hour lifetime, Bearer header only | smoke test: header, claims and lifetime decoded; query-string token rejected |
 | Authorisation | `authorizeRole(...)` per route; roles `admin` and `user` | smoke test: `user` gets 403 on admin-only routes |
 | Brute force | `express-rate-limit` on login: 5 attempts per IP per 15 minutes, standard `RateLimit-*` headers | smoke test: 6th attempt returns 429 |
-| SQL injection | `pg` placeholders on every query, no string-built SQL | smoke test: injection string in the login form returns 401 |
+| SQL injection | `pg` placeholders on every query, no string-built SQL | smoke test: an injection string in the login form is rejected with 401 (one probe, not a fuzzing campaign) |
 | HTTP headers | `helmet()` defaults: CSP, HSTS, nosniff, frame and referrer policies; `X-Powered-By` removed | smoke test: headers present |
 | Logging | Pino with redaction of passwords and the `Authorization` header; bodies never logged | `backend/src/utils/logger.js` |
 
@@ -107,7 +107,7 @@ Demo staff credentials are in `backend/src/db/seedDemo.js`. The Google Sheets ex
 | Schema | all 4 migrations applied, rolled back to empty and applied again | CI job `backend` |
 | Documentation | the API table above is regenerated from the route code and CI fails if it differs | `scripts/gen-api-table.mjs --check` |
 
-The smoke tests were checked against planted bugs before they were trusted: removing the login rate limiter, opening the export route to the `user` role, and removing `helmet` each make exactly one test fail.
+The smoke tests were checked against planted bugs before they were trusted. Each of these one-line edits makes exactly one test fail: delete `loginRateLimiter, ` from `backend/src/routes/auth.js`; change `authorizeRole('admin')` to `authorizeRole('admin', 'user')` on the export route in `backend/src/routes/audit.js`; delete `app.use(helmet());` from `backend/src/server.js`. Then run `npm run test:smoke`.
 
 ## How this was built
 
@@ -121,6 +121,7 @@ Stated plainly, so nobody has to find them by reading the code:
 - **The server trusts the client's validity flags.** `POST /api/audit` is public, is not rate limited, and accepts the `strictValid` and `flagged` values the browser sends. The rules are evaluated only in the browser.
 - **Client errors return 500.** Malformed JSON, an oversized body or a wrong field type is reported as a server error instead of 400. The 1 MB limit declared on the Sheets route never applies, because the global 64 kb parser runs first.
 - **Personal data handling is not production grade.** ID numbers are stored as plain JSON and are readable by the `user` role; CSV export does not neutralise spreadsheet formulas; the JWT sits in `localStorage` and there is no server-side logout.
+- **Soft-rule messages are out of date.** The form used to ask for a written rationale before a soft exception went through; that input was removed, and each exception is now recorded with a fixed note (`AUTO_RATIONALE` in `src/core/SubmissionController.js`). The messages in `rules.json` still say a rationale is required, as the screenshot above shows.
 - **Setup rough edges.** `npm run db:init` builds an outdated schema (use the migrations); the demo seed adds another 40 records each time it runs; a production `vite build` does not copy `rules.json`, so the app currently runs only under the Vite dev server; the Sheets export appends every record again on each run.
 
 What I would fix first, in order: evaluate the rules on the server and protect `POST /api/audit`, wire the UI to the API, return 400 for client errors, then encrypt or mask ID numbers.

@@ -58,7 +58,7 @@ def main() -> None:
     d.text((pad, pad + 36), "AdmitGuard", font=font(84, bold=True), fill=WHITE)
     sub = font(34)
     d.text((pad, pad + 150), "Admission data validation: strict rules block,", font=sub, fill=SLATE)
-    d.text((pad, pad + 196), "soft rules need a recorded rationale.", font=sub, fill=SLATE)
+    d.text((pad, pad + 196), "soft rules flag the record for review.", font=sub, fill=SLATE)
     d.text((pad, pad + 262), "Express + PostgreSQL API, JWT, bcrypt, rate limiting", font=font(28), fill=SLATE)
 
     x, y = pad, 430
